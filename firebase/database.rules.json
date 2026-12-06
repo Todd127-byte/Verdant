@@ -1,0 +1,58 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "devices": {
+      "$deviceId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')"
+      }
+    },
+    "currentStatus": {
+      "$deviceId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
+        ".validate": "newData.hasChildren(['environment', 'electrical', 'pump', 'circulation', 'device'])",
+        "device": {
+          "observationTimestamp": {
+            ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val())"
+          }
+        }
+      }
+    },
+    "monitoringHistory": {
+      "$deviceId": {
+        ".read": "auth != null",
+        "$recordId": {
+          ".write": "auth != null && !data.exists() && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
+          ".validate": "newData.hasChildren(['environment', 'circulation', 'device'])"
+        }
+      }
+    },
+    "systemEvents": {
+      "$deviceId": {
+        ".read": "auth != null",
+        "$eventId": {
+          ".write": "auth != null"
+        }
+      }
+    },
+    "notifications": {
+      "$deviceId": {
+        ".read": "auth != null",
+        "$notificationId": {
+          ".write": "auth != null"
+        }
+      }
+    },
+    "settings": {
+      "$deviceId": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.role === 'owner'",
+        "monitoringThresholds": {
+          ".validate": "newData.exists()"
+        }
+      }
+    }
+  }
+}

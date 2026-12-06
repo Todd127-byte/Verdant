@@ -1,0 +1,143 @@
+{
+  "devices": {
+    "verdant_device_001": {
+      "deviceName": "Verdant NFT Monitoring Unit",
+      "deviceType": "ESP32",
+      "farmName": "Batoy's Hydroponic Farm",
+      "facilityName": "Greenhouse 01",
+      "status": "online",
+      "lastSeen": 1796549905000,
+      "configurationVersion": "1.0",
+      "bootSessionId": "esp32_boot_001"
+    }
+  },
+  "currentStatus": {
+    "verdant_device_001": {
+      "environment": {
+        "ph": 6.2,
+        "phValid": true,
+        "waterTemperature": 24.5,
+        "waterTemperatureValid": true,
+        "waterLevel": 72.0,
+        "waterLevelValid": true,
+        "airTemperature": 27.1,
+        "airTemperatureValid": true,
+        "humidity": 68.0,
+        "humidityValid": true
+      },
+      "electrical": {
+        "powerAvailable": true,
+        "status": "available",
+        "backupActive": false,
+        "backupStatus": "inactive",
+        "backupFeedbackOnly": true
+      },
+      "pump": {
+        "pumpRunning": true,
+        "status": "running"
+      },
+      "circulation": {
+        "flowRate": 1.72,
+        "flowValid": true,
+        "circulationStatus": "normal"
+      },
+      "device": {
+        "connectionStatus": "online",
+        "observationTimestamp": 1796549905000,
+        "lastUpdated": 1796549905420,
+        "sequenceNumber": 42,
+        "bootSessionId": "esp32_boot_001",
+        "dataSource": "esp32_firebase"
+      }
+    }
+  },
+  "monitoringHistory": {
+    "verdant_device_001": {
+      "rec_000041": {
+        "environment": {
+          "ph": 6.18,
+          "phValid": true,
+          "waterTemperature": 24.4,
+          "waterTemperatureValid": true,
+          "waterLevel": 72.5,
+          "waterLevelValid": true,
+          "airTemperature": 27.0,
+          "airTemperatureValid": true,
+          "humidity": 67.5,
+          "humidityValid": true
+        },
+        "electrical": {
+          "powerAvailable": true,
+          "status": "available",
+          "backupActive": false,
+          "backupStatus": "inactive",
+          "backupFeedbackOnly": true
+        },
+        "pump": {
+          "pumpRunning": true,
+          "status": "running"
+        },
+        "circulation": {
+          "flowRate": 1.70,
+          "flowValid": true,
+          "circulationStatus": "normal"
+        },
+        "device": {
+          "connectionStatus": "online",
+          "observationTimestamp": 1796549900000,
+          "lastUpdated": 1796549900390,
+          "sequenceNumber": 41,
+          "bootSessionId": "esp32_boot_001",
+          "dataSource": "esp32_firebase"
+        }
+      }
+    }
+  },
+  "systemEvents": {
+    "verdant_device_001": {
+      "evt_example_001": {
+        "eventId": "evt_example_001",
+        "conditionKey": "CIRCULATION_REDUCED",
+        "title": "Reduced Nutrient Circulation",
+        "summary": "Measured nutrient flow (0.55 L/min) fell below configured normal flow rate while pump reports Running.",
+        "category": "CIRCULATION",
+        "severity": "WARNING",
+        "status": "RESOLVED",
+        "startTime": 1796549200000,
+        "detectionTime": 1796549201000,
+        "recoveryTime": 1796549350000
+      }
+    }
+  },
+  "notifications": {
+    "verdant_device_001": {
+      "notif_example_001": {
+        "notificationId": "notif_example_001",
+        "conditionKey": "CIRCULATION_REDUCED",
+        "title": "Reduced Nutrient Circulation",
+        "description": "Measured nutrient flow (0.55 L/min) fell below configured normal flow rate while pump reports Running.",
+        "category": "CIRCULATION",
+        "severity": "WARNING",
+        "timestamp": 1796549201000,
+        "read": false,
+        "relatedEventId": "evt_example_001"
+      }
+    }
+  },
+  "settings": {
+    "verdant_device_001": {
+      "configurationVersion": "1.0",
+      "samplingIntervalMs": 5000,
+      "staleThresholdMs": 20000,
+      "normalMinFlowRateLpm": 1.0,
+      "notificationsEnabled": true,
+      "monitoringThresholds": {
+        "PH": { "minValue": 5.5, "maxValue": 6.5, "enabled": true },
+        "WATER_TEMPERATURE": { "minValue": 18.0, "maxValue": 25.0, "enabled": true },
+        "WATER_LEVEL": { "minValue": 40.0, "maxValue": 95.0, "enabled": true },
+        "AIR_TEMPERATURE": { "minValue": 18.0, "maxValue": 30.0, "enabled": true },
+        "HUMIDITY": { "minValue": 50.0, "maxValue": 80.0, "enabled": true }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_padding">16dp</dimen>
+    <dimen name="card_radius">14dp</dimen>
+    <dimen name="card_padding">16dp</dimen>
+    <dimen name="card_spacing">12dp</dimen>
+    <dimen name="pill_radius">100dp</dimen>
+    <dimen name="icon_badge_size">38dp</dimen>
+    <dimen name="icon_badge_radius">10dp</dimen>
+    <dimen name="input_height">46dp</dimen>
+</resources>

@@ -1,15 +1,39 @@
+# Gradle & Build Outputs
 *.iml
-.gradle
+.gradle/
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# Local Configuration & IDE State
 /local.properties
-/.idea/caches
-/.idea/libraries
+local.properties
+/.idea/caches/
+/.idea/libraries/
 /.idea/modules.xml
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+/.idea/deploymentTargetDropDown.xml
+*.log
+
+# Secrets, Firebase Credentials & Keystores
+google-services.json
+app/google-services.json
+**/google-services.json
+*.jks
+*.keystore
+*.p12
+*.pem
+*service-account*.json
+
+# OS Files
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
+Thumbs.db

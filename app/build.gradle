@@ -3,16 +3,17 @@ plugins {
 }
 
 android {
-    compileSdk 36
+    compileSdkVersion 31
 
     defaultConfig {
-        applicationId "com.example.Verdant"
-        minSdk 21
-        targetSdk 36
+        applicationId "com.verdant.app"
+        minSdkVersion 21
+        targetSdkVersion 31
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables.useSupportLibrary = true
     }
 
     buildTypes {
@@ -21,18 +22,43 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    buildFeatures {
+        viewBinding true
+    }
+
+    lintOptions {
+        // Keep resources and dependencies compatible with Android Studio Arctic Fox (AGP 7.0.4).
+        disable 'GradleDependency'
     }
 }
 
 dependencies {
+    implementation 'androidx.core:core:1.6.0'
+    implementation 'androidx.appcompat:appcompat:1.4.1'
+    implementation 'com.google.android.material:material:1.4.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.recyclerview:recyclerview:1.2.1'
+    implementation 'androidx.cardview:cardview:1.0.0'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel:2.4.1'
+    implementation 'androidx.lifecycle:lifecycle-livedata:2.4.1'
+    implementation 'com.google.code.gson:gson:2.8.6'
 
-    implementation 'androidx.appcompat:appcompat:1.8.0'
-    implementation 'com.google.android.material:material:1.14.0'
-    implementation 'androidx.constraintlayout:constraintlayout:2.2.2'
-    testImplementation 'junit:junit:4.+'
-    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
-    androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
+    // Firebase Realtime Database (runs cleanly in simulation fallback when google-services.json is absent).
+    implementation 'com.google.firebase:firebase-database:20.0.5'
+
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.3'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.4.0'
+}
+
+// Automatically apply Google Services plugin only if app/google-services.json is provided.
+if (file("google-services.json").exists()) {
+    apply plugin: 'com.google.gms.google-services'
 }

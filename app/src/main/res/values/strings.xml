@@ -1,3 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Verdant</string>
+    <string name="brand_subtitle">HYDROPONICS</string>
+    <string name="header_breadcrumb">VERDANT NFT MONITOR / GREENHOUSE 01</string>
+
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_notifications">Notifications</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="title_live_dashboard">Live Dashboard</string>
+    <string name="title_notifications">Notifications</string>
+    <string name="title_history">Monitoring History</string>
+    <string name="title_settings">Settings</string>
+    <string name="title_event_details">Event Details</string>
+    <string name="title_information">System Information</string>
+    <string name="title_simulation_controls">Simulation Studio</string>
+
+    <string name="action_refresh">Refresh</string>
+    <string name="action_simulator">Simulator</string>
+    <string name="action_information">System Info</string>
+    <string name="action_back">Back</string>
+    <string name="action_save_configuration">Save configuration</string>
+    <string name="action_mark_all_read">Mark all read</string>
+    <string name="action_open_settings">Open Settings</string>
+
+    <string name="rule_pump_circulation_note">Pump motor signal only — flow sensor confirms circulation independently.</string>
+    <string name="rule_backup_feedback_note">Simulated hardware feedback only — does not prove physical backup capacity.</string>
+    <string name="rule_ack_note">Acknowledging notifications never resolves an operational event.</string>
 </resources>

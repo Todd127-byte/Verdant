@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/bg_card_surface"
+    android:clickable="true"
+    android:focusable="true"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvReadingTimestamp"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Dec 6, 2026 · 17:45:12"
+            android:textColor="@color/verdant_text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvReadingSeq"
+            style="@style/Verdant.StatusPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="SEQ #12" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvReadingSensors"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="pH 6.20 | Water 23.4°C | Level 72% | Air 26.8°C | RH 67%"
+        android:textColor="@color/verdant_text_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/tvReadingStates"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Power: Available | Pump: Running | Flow: 1.72 L/min (Normal) | Backup: Inactive"
+        android:textColor="@color/verdant_text_muted"
+        android:textSize="11sp" />
+
+</LinearLayout>

@@ -1,10 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
+    <!-- Verdant Navy Brand Palette (from Desktop Sidebar) -->
+    <color name="verdant_navy_deep">#0B2545</color>
+    <color name="verdant_navy_mid">#133B6B</color>
+    <color name="verdant_navy_light">#1E4E8C</color>
+    <color name="verdant_navy_card">#163A66</color>
+    <color name="verdant_navy_card_border">#2B578D</color>
+    <color name="verdant_navy_muted">#A3C0E0</color>
+
+    <!-- Primary Accent Blue -->
+    <color name="verdant_blue">#2563EB</color>
+    <color name="verdant_blue_dark">#1D4ED8</color>
+    <color name="verdant_blue_soft">#EFF6FF</color>
+    <color name="verdant_blue_border">#BFDBFE</color>
+
+    <!-- Surfaces and Borders -->
+    <color name="verdant_bg">#F4F7FB</color>
+    <color name="verdant_surface">#FFFFFF</color>
+    <color name="verdant_surface_subtle">#F8FAFC</color>
+    <color name="verdant_border">#E2E8F0</color>
+    <color name="verdant_divider">#EDF2F7</color>
+
+    <!-- Typography -->
+    <color name="verdant_text_primary">#0F172A</color>
+    <color name="verdant_text_secondary">#475569</color>
+    <color name="verdant_text_muted">#64748B</color>
+    <color name="verdant_text_kicker">#94A3B8</color>
+
+    <!-- Semantic Status Colors -->
+    <color name="status_normal_text">#047857</color>
+    <color name="status_normal_bg">#ECFDF5</color>
+    <color name="status_normal_border">#A7F3D0</color>
+    <color name="status_normal_dot">#10B981</color>
+
+    <color name="status_warning_text">#B45309</color>
+    <color name="status_warning_bg">#FFFBEB</color>
+    <color name="status_warning_border">#FDE68A</color>
+    <color name="status_warning_dot">#F59E0B</color>
+
+    <color name="status_critical_text">#B91C1C</color>
+    <color name="status_critical_bg">#FEF2F2</color>
+    <color name="status_critical_border">#FECACA</color>
+    <color name="status_critical_dot">#EF4444</color>
+
+    <color name="status_unknown_text">#475569</color>
+    <color name="status_unknown_bg">#F1F5F9</color>
+    <color name="status_unknown_border">#CBD5E1</color>
+    <color name="status_unknown_dot">#94A3B8</color>
+
+    <color name="status_info_text">#1D4ED8</color>
+    <color name="status_info_bg">#EFF6FF</color>
+    <color name="status_info_border">#BFDBFE</color>
+
+    <!-- Icon Tints -->
+    <color name="icon_ph_bg">#EFF6FF</color>
+    <color name="icon_ph_fg">#2563EB</color>
+    <color name="icon_water_temp_bg">#FFF7ED</color>
+    <color name="icon_water_temp_fg">#EA580C</color>
+    <color name="icon_water_level_bg">#ECFEFF</color>
+    <color name="icon_water_level_fg">#0891B2</color>
+    <color name="icon_air_temp_bg">#ECFDF5</color>
+    <color name="icon_air_temp_fg">#059669</color>
+    <color name="icon_humidity_bg">#F0F9FF</color>
+    <color name="icon_humidity_fg">#0284C7</color>
+
     <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
 </resources>
