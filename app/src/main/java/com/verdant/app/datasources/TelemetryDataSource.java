@@ -15,6 +15,10 @@ public interface TelemetryDataSource {
         void onTelemetryReceived(TelemetryPayload payload);
 
         void onConnectionStateChanged(DeviceConnectionStatus status, String detailMessage);
+
+        default void onDataSourceAvailabilityChanged(
+                DataSourceMode mode, boolean available, String detailMessage) {
+        }
     }
 
     DataSourceMode getMode();

@@ -4,13 +4,13 @@
     ".write": false,
     "devices": {
       "$deviceId": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
         ".write": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')"
       }
     },
     "currentStatus": {
       "$deviceId": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
         ".write": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
         ".validate": "newData.hasChildren(['environment', 'electrical', 'pump', 'circulation', 'device'])",
         "device": {
@@ -22,7 +22,7 @@
     },
     "monitoringHistory": {
       "$deviceId": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
         "$recordId": {
           ".write": "auth != null && !data.exists() && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
           ".validate": "newData.hasChildren(['environment', 'circulation', 'device'])"
@@ -31,23 +31,23 @@
     },
     "systemEvents": {
       "$deviceId": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
         "$eventId": {
-          ".write": "auth != null"
+          ".write": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')"
         }
       }
     },
     "notifications": {
       "$deviceId": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
         "$notificationId": {
-          ".write": "auth != null"
+          ".write": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')"
         }
       }
     },
     "settings": {
       "$deviceId": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.deviceId === $deviceId || auth.token.role === 'owner')",
         ".write": "auth != null && auth.token.role === 'owner'",
         "monitoringThresholds": {
           ".validate": "newData.exists()"

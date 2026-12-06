@@ -3,7 +3,7 @@
 Verdant uses a dual-layer persistence model:
 
 1. **Local SQLite (`verdant_monitoring.db`) + `SharedPreferences` (`verdant_settings_prefs`)**: Always active so simulation mode, historical readings, active/resolved events, notifications, and settings survive app restarts completely offline.
-2. **Firebase Realtime Database**: Mirror-structured cloud schema documented in `firebase/database.example.json` and protected by `firebase/database.rules.json`.
+2. **Firebase Realtime Database**: A reference cloud schema documented in `firebase/database.example.json` and protected by `firebase/database.rules.json`. Simulation mode can publish simulator telemetry/history in this schema. Firebase mode listens to `currentStatus/{deviceId}` and partially writes generated events, notifications, and selected settings; it does not mirror or read the full schema.
 
 ---
 
@@ -17,6 +17,8 @@ Root nodes under the project database:
 - `systemEvents/{deviceId}/{eventId}`: Operational outage/recovery events and timelines
 - `notifications/{deviceId}/{notificationId}`: Alert notifications linked by `relatedEventId`
 - `settings/{deviceId}`: Shared threshold limits and interval configuration
+
+Simulation mode writes each tagged simulator frame to both `currentStatus/{deviceId}` and `monitoringHistory/{deviceId}/{recordId}` in one multi-location update. Firebase mode consumes telemetry from `currentStatus/{deviceId}`. `monitoringHistory` is not downloaded into local history, cloud events and notifications are not loaded into the app, and read acknowledgements remain local. The example paths describe the intended schema, not complete synchronization behavior. These writes require a signed-in identity allowed by the included security rules; the Android app currently has no authentication flow.
 
 ### Key Field Specifications (`currentStatus/{deviceId}`)
 
@@ -57,5 +59,7 @@ Root nodes under the project database:
 2. **`system_events`**: Stores `SystemEvent` records indexed by `(status, detection_time DESC)` with serialized supporting snapshot and chronological timeline JSON.
 3. **`notifications`**: Stores `VerdantNotification` records indexed by `timestamp DESC`, including `is_read` and `related_event_id`.
 4. **`latest_telemetry`**: Single-row cache (`id = 1`) preserving the last known device state across restarts.
+
+Telemetry history is capped at 1,000 rows. At the default five-second sampling interval, this retains roughly 83 minutes of samples before older rows are removed. Event and notification tables have no retention limit or migration strategy yet; `onUpgrade` currently drops and recreates tables, which would erase local history if a future schema version increments without a migration.
 
 See [firebase/database.example.json](../firebase/database.example.json) for a full seed dataset.

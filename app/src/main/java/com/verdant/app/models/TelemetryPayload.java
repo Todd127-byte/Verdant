@@ -83,15 +83,15 @@ public class TelemetryPayload {
         }
         switch (type) {
             case PH:
-                return phValid && ph != null && !Double.isNaN(ph);
+                return phValid && ph != null && Double.isFinite(ph);
             case WATER_TEMPERATURE:
-                return waterTemperatureValid && waterTemperature != null && !Double.isNaN(waterTemperature);
+                return waterTemperatureValid && waterTemperature != null && Double.isFinite(waterTemperature);
             case WATER_LEVEL:
-                return waterLevelValid && waterLevel != null && !Double.isNaN(waterLevel);
+                return waterLevelValid && waterLevel != null && Double.isFinite(waterLevel);
             case AIR_TEMPERATURE:
-                return airTemperatureValid && airTemperature != null && !Double.isNaN(airTemperature);
+                return airTemperatureValid && airTemperature != null && Double.isFinite(airTemperature);
             case HUMIDITY:
-                return humidityValid && humidity != null && !Double.isNaN(humidity);
+                return humidityValid && humidity != null && Double.isFinite(humidity);
             default:
                 return false;
         }
@@ -107,7 +107,7 @@ public class TelemetryPayload {
     }
 
     public boolean isFlowReadingValid() {
-        return flowValid && flowRateLpm != null && !Double.isNaN(flowRateLpm) && flowRateLpm >= 0.0;
+        return flowValid && flowRateLpm != null && Double.isFinite(flowRateLpm) && flowRateLpm >= 0.0;
     }
 
     public String getRecordId() {

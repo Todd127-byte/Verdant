@@ -26,6 +26,7 @@ import com.verdant.app.notifications.VerdantNotificationManager;
 import com.verdant.app.utils.TelemetryEvaluator;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -116,9 +117,12 @@ public class MonitoringRepository implements TelemetryDataSource.TelemetryListen
         if (activeDataSource != null) {
             activeDataSource.stop();
         }
+        if (activeDataSource != firebaseDataSource) {
+            firebaseDataSource.stop();
+        }
         if (currentSettings.getDataSourceMode() == DataSourceMode.FIREBASE) {
             if (firebaseDataSource.isAvailable()) {
-                sourceNotice = "Connected to Firebase Realtime Database";
+                sourceNotice = "Connecting to Firebase Realtime Database…";
                 activeDataSource = firebaseDataSource;
             } else {
                 sourceNotice = firebaseDataSource.getUnavailableReason();
@@ -128,13 +132,47 @@ public class MonitoringRepository implements TelemetryDataSource.TelemetryListen
         } else {
             sourceNotice = "Running in IoT Simulation Mode (ESP32 Emulator)";
             activeDataSource = simulatedDataSource;
+            if (firebaseDataSource.isAvailable()) {
+                firebaseDataSource.preparePublisher(currentSettings);
+            }
         }
-        activeDataSource.start(currentSettings, this);
-        if (latestTelemetry == null && activeDataSource instanceof SimulatedDataSource) {
+        TelemetryDataSource.TelemetryListener listener = activeDataSource == firebaseDataSource
+                ? createFirebaseListener()
+                : this;
+        activeDataSource.start(currentSettings, listener);
+        if (activeDataSource instanceof SimulatedDataSource) {
             ((SimulatedDataSource) activeDataSource).refreshNow(currentSettings);
         }
         simulatorStateLiveData.postValue(simulatedDataSource.getSimulatorState());
         publishDashboardSnapshot();
+    }
+
+    private TelemetryDataSource.TelemetryListener createFirebaseListener() {
+        return new TelemetryDataSource.TelemetryListener() {
+            @Override
+            public void onTelemetryReceived(TelemetryPayload payload) {
+                synchronized (MonitoringRepository.this) {
+                    if (activeDataSource == firebaseDataSource) {
+                        MonitoringRepository.this.onTelemetryReceived(payload);
+                    }
+                }
+            }
+
+            @Override
+            public void onConnectionStateChanged(DeviceConnectionStatus status, String detailMessage) {
+                synchronized (MonitoringRepository.this) {
+                    if (activeDataSource == firebaseDataSource) {
+                        MonitoringRepository.this.onConnectionStateChanged(status, detailMessage);
+                    }
+                }
+            }
+
+            @Override
+            public void onDataSourceAvailabilityChanged(
+                    DataSourceMode mode, boolean available, String detailMessage) {
+                MonitoringRepository.this.onDataSourceAvailabilityChanged(mode, available, detailMessage);
+            }
+        };
     }
 
     private void startFreshnessWatchdog() {
@@ -161,6 +199,11 @@ public class MonitoringRepository implements TelemetryDataSource.TelemetryListen
     @Override
     public synchronized void onTelemetryReceived(TelemetryPayload payload) {
         if (!TelemetryEvaluator.shouldAcceptTelemetry(payload, latestTelemetry)) {
+            if (isOfflineStatusOnlyUpdate(payload, latestTelemetry)) {
+                onConnectionStateChanged(
+                        DeviceConnectionStatus.OFFLINE,
+                        "Device reported offline in the latest telemetry status.");
+            }
             return;
         }
         long now = System.currentTimeMillis();
@@ -179,13 +222,57 @@ public class MonitoringRepository implements TelemetryDataSource.TelemetryListen
         dbHelper.insertTelemetryHistory(this.latestTelemetry);
         persistOutcome(outcome);
 
-        if (firebaseDataSource.isAvailable() && currentSettings.getDataSourceMode() == DataSourceMode.FIREBASE) {
-            firebaseDataSource.pushTelemetryIfAvailable(this.latestTelemetry);
+        if (payload.isSimulated()
+                && currentSettings.getDataSourceMode() == DataSourceMode.SIMULATION
+                && firebaseDataSource.isAvailable()) {
+            firebaseDataSource.publishSimulatedTelemetry(this.latestTelemetry);
         }
 
         refreshCollectionsFromDb();
         simulatorStateLiveData.postValue(simulatedDataSource.getSimulatorState());
         publishDashboardSnapshot();
+    }
+
+    @Override
+    public synchronized void onDataSourceAvailabilityChanged(
+            DataSourceMode mode, boolean available, String detailMessage) {
+        if (mode != DataSourceMode.FIREBASE
+                || currentSettings.getDataSourceMode() != DataSourceMode.FIREBASE) {
+            return;
+        }
+
+        if (available) {
+            if (activeDataSource == simulatedDataSource) {
+                simulatedDataSource.stop();
+                activeDataSource = firebaseDataSource;
+                sourceNotice = "Firebase Realtime Database reconnected; hardware telemetry listener resumed.";
+            } else {
+                sourceNotice = "Firebase Realtime Database connected; waiting for device telemetry.";
+            }
+        } else if (activeDataSource == firebaseDataSource) {
+            activeDataSource = simulatedDataSource;
+            sourceNotice = (detailMessage == null ? "Firebase unavailable." : detailMessage)
+                    + " Running local simulation; it will not be uploaded while Firebase mode is selected.";
+            simulatedDataSource.start(currentSettings, this);
+            simulatedDataSource.refreshNow(currentSettings);
+        }
+
+        if (detailMessage != null && !detailMessage.isEmpty()) {
+            statusMessageLiveData.postValue(sourceNotice != null ? sourceNotice : detailMessage);
+        }
+        simulatorStateLiveData.postValue(simulatedDataSource.getSimulatorState());
+        publishDashboardSnapshot();
+    }
+
+    private boolean isOfflineStatusOnlyUpdate(TelemetryPayload incoming, TelemetryPayload current) {
+        return incoming != null
+                && current != null
+                && incoming.getConnectionStatus() == DeviceConnectionStatus.OFFLINE
+                && current.getConnectionStatus() != DeviceConnectionStatus.OFFLINE
+                && incoming.getObservationTimestamp() == current.getObservationTimestamp()
+                && incoming.getSequenceNumber() == current.getSequenceNumber()
+                && Objects.equals(incoming.getDeviceId(), current.getDeviceId())
+                && Objects.equals(incoming.getBootSessionId(), current.getBootSessionId());
     }
 
     @Override
@@ -224,6 +311,7 @@ public class MonitoringRepository implements TelemetryDataSource.TelemetryListen
         }
         for (SystemEvent e : outcome.updatedEvents) {
             dbHelper.upsertEvent(e);
+            pushEventRemote(e);
             changed = true;
         }
         for (SystemEvent e : outcome.resolvedEvents) {
@@ -235,8 +323,7 @@ public class MonitoringRepository implements TelemetryDataSource.TelemetryListen
             if (currentSettings.isNotificationsEnabled()) {
                 dbHelper.insertNotification(n);
                 notificationManager.postSystemNotification(n, currentSettings);
-                if (firebaseDataSource.isAvailable()
-                        && currentSettings.getDataSourceMode() == DataSourceMode.FIREBASE) {
+                if (shouldSyncToFirebase()) {
                     firebaseDataSource.pushNotificationIfAvailable(currentSettings.getDeviceId(), n);
                 }
             }
@@ -248,9 +335,15 @@ public class MonitoringRepository implements TelemetryDataSource.TelemetryListen
     }
 
     private void pushEventRemote(SystemEvent e) {
-        if (firebaseDataSource.isAvailable() && currentSettings.getDataSourceMode() == DataSourceMode.FIREBASE) {
+        if (shouldSyncToFirebase()) {
             firebaseDataSource.pushEventIfAvailable(currentSettings.getDeviceId(), e);
         }
+    }
+
+    private boolean shouldSyncToFirebase() {
+        return firebaseDataSource.isAvailable()
+                && (currentSettings.getDataSourceMode() == DataSourceMode.SIMULATION
+                || activeDataSource == firebaseDataSource);
     }
 
     private void refreshCollectionsFromDb() {
@@ -316,6 +409,11 @@ public class MonitoringRepository implements TelemetryDataSource.TelemetryListen
     }
 
     public synchronized void refreshNow() {
+        if (currentSettings.getDataSourceMode() == DataSourceMode.FIREBASE
+                && activeDataSource == simulatedDataSource
+                && firebaseDataSource.isAvailable()) {
+            activateConfiguredDataSource();
+        }
         if (activeDataSource != null) {
             activeDataSource.refreshNow(currentSettings);
         }

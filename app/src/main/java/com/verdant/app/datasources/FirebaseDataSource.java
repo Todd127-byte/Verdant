@@ -10,6 +10,7 @@ import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.ServerValue;
 import com.google.firebase.database.ValueEventListener;
 import com.verdant.app.models.AppSettings;
 import com.verdant.app.models.BackupStatus;
@@ -38,7 +39,9 @@ public class FirebaseDataSource implements TelemetryDataSource {
     private final Context appContext;
     private DatabaseReference rootRef;
     private DatabaseReference statusRef;
+    private DatabaseReference connectedRef;
     private ValueEventListener statusListener;
+    private ValueEventListener connectedListener;
     private TelemetryListener telemetryListener;
     private AppSettings activeSettings;
 
@@ -72,63 +75,121 @@ public class FirebaseDataSource implements TelemetryDataSource {
     @Override
     public synchronized void start(AppSettings settings, TelemetryListener listener) {
         this.activeSettings = settings != null ? settings.copy() : AppSettings.createDefaults();
-        this.telemetryListener = listener;
         stop();
+        this.telemetryListener = listener;
 
         if (!isAvailable()) {
             if (listener != null) {
-                listener.onConnectionStateChanged(DeviceConnectionStatus.OFFLINE, getUnavailableReason());
+                listener.onDataSourceAvailabilityChanged(
+                        DataSourceMode.FIREBASE, false, getUnavailableReason());
             }
             return;
         }
 
         try {
-            FirebaseDatabase db;
-            String customUrl = this.activeSettings.getFirebaseDatabaseUrl();
-            if (!customUrl.isEmpty()) {
-                db = FirebaseDatabase.getInstance(customUrl);
-            } else {
-                db = FirebaseDatabase.getInstance();
-            }
+            FirebaseDatabase db = getDatabase(this.activeSettings);
             rootRef = db.getReference();
             String deviceId = this.activeSettings.getDeviceId();
-            statusRef = rootRef.child("currentStatus").child(deviceId);
-
-            statusListener = new ValueEventListener() {
+            connectedRef = db.getReference(".info/connected");
+            connectedListener = new ValueEventListener() {
                 @Override
                 public void onDataChange(@NonNull DataSnapshot snapshot) {
-                    if (!snapshot.exists()) {
-                        return;
+                    boolean connected = Boolean.TRUE.equals(snapshot.getValue(Boolean.class));
+                    if (telemetryListener != null) {
+                        telemetryListener.onDataSourceAvailabilityChanged(
+                                DataSourceMode.FIREBASE,
+                                connected,
+                                connected
+                                        ? "Firebase Realtime Database connected."
+                                        : "Firebase Realtime Database is unreachable; using local simulation.");
                     }
-                    TelemetryPayload payload = parseCurrentStatusSnapshot(snapshot, deviceId);
-                    if (payload != null && telemetryListener != null) {
-                        telemetryListener.onTelemetryReceived(payload);
+                    if (connected) {
+                        attachStatusListener(deviceId);
+                    } else {
+                        detachStatusListener();
                     }
                 }
 
                 @Override
                 public void onCancelled(@NonNull DatabaseError error) {
-                    Log.w(TAG, "Firebase status listener cancelled: " + error.getMessage());
+                    Log.w(TAG, "Firebase connection listener cancelled: " + error.getMessage());
                     if (telemetryListener != null) {
-                        telemetryListener.onConnectionStateChanged(
-                                DeviceConnectionStatus.OFFLINE,
-                                "Firebase listener error: " + error.getMessage());
+                        telemetryListener.onDataSourceAvailabilityChanged(
+                                DataSourceMode.FIREBASE,
+                                false,
+                                "Firebase connection listener error: " + error.getMessage());
                     }
                 }
             };
-            statusRef.addValueEventListener(statusListener);
+            connectedRef.addValueEventListener(connectedListener);
         } catch (Throwable t) {
             Log.w(TAG, "Failed to attach Firebase Realtime Database listener", t);
             if (listener != null) {
-                listener.onConnectionStateChanged(
-                        DeviceConnectionStatus.OFFLINE,
+                listener.onDataSourceAvailabilityChanged(
+                        DataSourceMode.FIREBASE,
+                        false,
                         "Firebase initialization failed: " + t.getMessage());
             }
         }
     }
 
+    private FirebaseDatabase getDatabase(AppSettings settings) {
+        String customUrl = settings != null ? settings.getFirebaseDatabaseUrl() : "";
+        return customUrl != null && !customUrl.isEmpty()
+                ? FirebaseDatabase.getInstance(customUrl)
+                : FirebaseDatabase.getInstance();
+    }
+
+    private synchronized void attachStatusListener(String deviceId) {
+        if (statusRef != null && statusListener != null) {
+            return;
+        }
+        if (rootRef == null) {
+            return;
+        }
+        statusRef = rootRef.child("currentStatus").child(deviceId);
+        statusListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!snapshot.exists()) {
+                    return;
+                }
+                TelemetryPayload payload = parseCurrentStatusSnapshot(snapshot, deviceId);
+                if (payload != null && telemetryListener != null) {
+                    telemetryListener.onTelemetryReceived(payload);
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                Log.w(TAG, "Firebase status listener cancelled: " + error.getMessage());
+                detachStatusListener();
+                if (telemetryListener != null) {
+                    telemetryListener.onDataSourceAvailabilityChanged(
+                            DataSourceMode.FIREBASE,
+                            false,
+                            "Firebase status access failed: " + error.getMessage());
+                }
+            }
+        };
+        statusRef.addValueEventListener(statusListener);
+    }
+
     @Override
     public synchronized void stop() {
+        detachStatusListener();
+        if (connectedRef != null && connectedListener != null) {
+            try {
+                connectedRef.removeEventListener(connectedListener);
+            } catch (Throwable ignored) {
+            }
+        }
+        connectedListener = null;
+        connectedRef = null;
+        telemetryListener = null;
+    }
+
+    private synchronized void detachStatusListener() {
         if (statusRef != null && statusListener != null) {
             try {
                 statusRef.removeEventListener(statusListener);
@@ -137,6 +198,87 @@ public class FirebaseDataSource implements TelemetryDataSource {
         }
         statusListener = null;
         statusRef = null;
+    }
+
+    /** Initializes a Firebase write reference without listening to or echoing cloud telemetry. */
+    public synchronized void preparePublisher(AppSettings settings) {
+        this.activeSettings = settings != null ? settings.copy() : AppSettings.createDefaults();
+        if (!isAvailable()) {
+            return;
+        }
+        try {
+            rootRef = getDatabase(this.activeSettings).getReference();
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to initialize Firebase publisher", t);
+        }
+    }
+
+    /** Publishes only simulator-originated frames using the ESP32 Firebase schema. */
+    public synchronized void publishSimulatedTelemetry(TelemetryPayload p) {
+        if (!isAvailable() || p == null || !p.isSimulated()) {
+            return;
+        }
+        if (rootRef == null) {
+            preparePublisher(activeSettings);
+        }
+        if (rootRef == null) {
+            return;
+        }
+        try {
+            Map<String, Object> environment = new HashMap<>();
+            environment.put("ph", p.isReadingValid(com.verdant.app.models.ParameterType.PH) ? p.getPh() : null);
+            environment.put("phValid", p.isReadingValid(com.verdant.app.models.ParameterType.PH));
+            environment.put("waterTemperature", p.isReadingValid(com.verdant.app.models.ParameterType.WATER_TEMPERATURE) ? p.getWaterTemperature() : null);
+            environment.put("waterTemperatureValid", p.isReadingValid(com.verdant.app.models.ParameterType.WATER_TEMPERATURE));
+            environment.put("waterLevel", p.isReadingValid(com.verdant.app.models.ParameterType.WATER_LEVEL) ? p.getWaterLevel() : null);
+            environment.put("waterLevelValid", p.isReadingValid(com.verdant.app.models.ParameterType.WATER_LEVEL));
+            environment.put("airTemperature", p.isReadingValid(com.verdant.app.models.ParameterType.AIR_TEMPERATURE) ? p.getAirTemperature() : null);
+            environment.put("airTemperatureValid", p.isReadingValid(com.verdant.app.models.ParameterType.AIR_TEMPERATURE));
+            environment.put("humidity", p.isReadingValid(com.verdant.app.models.ParameterType.HUMIDITY) ? p.getHumidity() : null);
+            environment.put("humidityValid", p.isReadingValid(com.verdant.app.models.ParameterType.HUMIDITY));
+
+            Map<String, Object> electrical = new HashMap<>();
+            electrical.put("powerAvailable", p.getElectricalSupply() == ElectricalStatus.AVAILABLE);
+            electrical.put("status", p.getElectricalSupply().name().toLowerCase());
+            electrical.put("backupActive", p.getBackupStatus() == BackupStatus.ACTIVE);
+            electrical.put("backupStatus", p.getBackupStatus().name().toLowerCase());
+            electrical.put("backupFeedbackOnly", p.isBackupFeedbackOnly());
+
+            Map<String, Object> pump = new HashMap<>();
+            pump.put("pumpRunning", p.getPumpStatus() == PumpStatus.RUNNING);
+            pump.put("status", p.getPumpStatus().name().toLowerCase());
+
+            Map<String, Object> circulation = new HashMap<>();
+            circulation.put("flowRate", p.isFlowReadingValid() ? p.getFlowRateLpm() : null);
+            circulation.put("flowValid", p.isFlowReadingValid());
+            circulation.put("circulationStatus", p.getCirculationStatus().name().toLowerCase());
+
+            Map<String, Object> device = new HashMap<>();
+            device.put("deviceId", p.getDeviceId());
+            device.put("connectionStatus", p.getConnectionStatus().name().toLowerCase());
+            device.put("observationTimestamp", p.getObservationTimestamp());
+            device.put("lastUpdated", ServerValue.TIMESTAMP);
+            device.put("sequenceNumber", p.getSequenceNumber());
+            device.put("bootSessionId", p.getBootSessionId());
+            device.put("dataSource", "simulation");
+            device.put("simulated", true);
+
+            Map<String, Object> node = new HashMap<>();
+            node.put("environment", environment);
+            node.put("electrical", electrical);
+            node.put("pump", pump);
+            node.put("circulation", circulation);
+            node.put("device", device);
+
+            String deviceId = p.getDeviceId();
+            Map<String, Object> updates = new HashMap<>();
+            updates.put("currentStatus/" + deviceId, node);
+            updates.put("monitoringHistory/" + deviceId + "/" + p.getRecordId(), node);
+            rootRef.updateChildren(updates).addOnFailureListener(error ->
+                    Log.w(TAG, "Failed to publish simulated telemetry", error));
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to publish simulated telemetry", t);
+        }
     }
 
     @Override
@@ -171,62 +313,6 @@ public class FirebaseDataSource implements TelemetryDataSource {
             rootRef.child("settings").child(settings.getDeviceId()).updateChildren(map);
         } catch (Throwable t) {
             Log.w(TAG, "Failed to sync settings to Firebase", t);
-        }
-    }
-
-    public void pushTelemetryIfAvailable(TelemetryPayload p) {
-        if (!isAvailable() || rootRef == null || p == null) {
-            return;
-        }
-        try {
-            String deviceId = p.getDeviceId();
-            Map<String, Object> env = new HashMap<>();
-            env.put("ph", p.isPhValid() ? p.getPh() : null);
-            env.put("phValid", p.isPhValid());
-            env.put("waterTemperature", p.isWaterTemperatureValid() ? p.getWaterTemperature() : null);
-            env.put("waterTemperatureValid", p.isWaterTemperatureValid());
-            env.put("waterLevel", p.isWaterLevelValid() ? p.getWaterLevel() : null);
-            env.put("waterLevelValid", p.isWaterLevelValid());
-            env.put("airTemperature", p.isAirTemperatureValid() ? p.getAirTemperature() : null);
-            env.put("airTemperatureValid", p.isAirTemperatureValid());
-            env.put("humidity", p.isHumidityValid() ? p.getHumidity() : null);
-            env.put("humidityValid", p.isHumidityValid());
-
-            Map<String, Object> electrical = new HashMap<>();
-            electrical.put("powerAvailable", p.getElectricalSupply() == ElectricalStatus.AVAILABLE);
-            electrical.put("status", p.getElectricalSupply().name().toLowerCase());
-            electrical.put("backupActive", p.getBackupStatus() == BackupStatus.ACTIVE);
-            electrical.put("backupStatus", p.getBackupStatus().name().toLowerCase());
-            electrical.put("backupFeedbackOnly", true);
-
-            Map<String, Object> pump = new HashMap<>();
-            pump.put("pumpRunning", p.getPumpStatus() == PumpStatus.RUNNING);
-            pump.put("status", p.getPumpStatus().name().toLowerCase());
-
-            Map<String, Object> circulation = new HashMap<>();
-            circulation.put("flowRate", p.isFlowValid() ? p.getFlowRateLpm() : null);
-            circulation.put("flowValid", p.isFlowValid());
-            circulation.put("circulationStatus", p.getCirculationStatus().name().toLowerCase());
-
-            Map<String, Object> device = new HashMap<>();
-            device.put("connectionStatus", p.getConnectionStatus().name().toLowerCase());
-            device.put("observationTimestamp", p.getObservationTimestamp());
-            device.put("lastUpdated", p.getReceiptTimestamp());
-            device.put("sequenceNumber", p.getSequenceNumber());
-            device.put("bootSessionId", p.getBootSessionId());
-            device.put("dataSource", p.getDataSource());
-
-            Map<String, Object> currentNode = new HashMap<>();
-            currentNode.put("environment", env);
-            currentNode.put("electrical", electrical);
-            currentNode.put("pump", pump);
-            currentNode.put("circulation", circulation);
-            currentNode.put("device", device);
-
-            rootRef.child("currentStatus").child(deviceId).setValue(currentNode);
-            rootRef.child("monitoringHistory").child(deviceId).child(p.getRecordId()).setValue(currentNode);
-        } catch (Throwable t) {
-            Log.w(TAG, "Failed to push telemetry to Firebase", t);
         }
     }
 

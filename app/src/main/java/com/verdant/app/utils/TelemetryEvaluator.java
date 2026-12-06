@@ -62,7 +62,7 @@ public final class TelemetryEvaluator {
      * Pump status is intentionally not accepted as input.
      */
     public static CirculationStatus classifyCirculation(Double flowRateLpm, boolean flowValid, AppSettings settings) {
-        if (!flowValid || flowRateLpm == null || Double.isNaN(flowRateLpm) || flowRateLpm < 0.0) {
+        if (!flowValid || flowRateLpm == null || !Double.isFinite(flowRateLpm) || flowRateLpm < 0.0) {
             return CirculationStatus.UNKNOWN;
         }
         double reducedFloor = settings != null ? settings.getReducedMinFlowRateLpm() : 0.05;
@@ -110,21 +110,24 @@ public final class TelemetryEvaluator {
         if (latest == null || latest.getObservationTimestamp() <= 0L) {
             return DeviceConnectionStatus.OFFLINE;
         }
-        long ageMs = Math.max(0L, nowMillis - latest.getObservationTimestamp());
-        if (staleThresholdMs > 0 && ageMs >= staleThresholdMs) {
-            return DeviceConnectionStatus.STALE;
-        }
         if (latest.getConnectionStatus() == DeviceConnectionStatus.OFFLINE) {
             return DeviceConnectionStatus.OFFLINE;
+        }
+        long ageMs = Math.max(0L, nowMillis - latest.getObservationTimestamp());
+        if (latest.getConnectionStatus() == DeviceConnectionStatus.STALE
+                || (staleThresholdMs > 0 && ageMs >= staleThresholdMs)) {
+            return DeviceConnectionStatus.STALE;
         }
         return DeviceConnectionStatus.ONLINE;
     }
 
     public static boolean isDataStale(TelemetryPayload latest, long nowMillis, long staleThresholdMs) {
-        if (latest == null || latest.getObservationTimestamp() <= 0L || staleThresholdMs <= 0L) {
+        if (latest == null || latest.getObservationTimestamp() <= 0L) {
             return false;
         }
-        return (nowMillis - latest.getObservationTimestamp()) >= staleThresholdMs;
+        return latest.getConnectionStatus() == DeviceConnectionStatus.STALE
+                || (staleThresholdMs > 0L
+                && (nowMillis - latest.getObservationTimestamp()) >= staleThresholdMs);
     }
 
     /**
@@ -241,6 +244,26 @@ public final class TelemetryEvaluator {
         Map<String, SystemEvent> activeByKey = indexActiveEvents(currentlyActiveEvents);
         long obsTime = payload.getObservationTimestamp() > 0 ? payload.getObservationTimestamp() : nowMillis;
         boolean hadActiveBefore = !activeByKey.isEmpty();
+
+        // Status-only offline/stale updates are not recovery evidence for physical conditions.
+        // Keep the last sensor snapshot intact until fresh online telemetry arrives.
+        if (payload.getConnectionStatus() == DeviceConnectionStatus.OFFLINE) {
+            reconcileCondition(
+                    activeByKey, outcome, COND_CONNECTION_OFFLINE,
+                    true, false,
+                    "Device Connection Lost",
+                    "Telemetry unit " + payload.getDeviceId() + " transitioned offline. Last known readings remain preserved.",
+                    EventCategory.CONNECTION, AlertSeverity.CRITICAL,
+                    "Device reported offline",
+                    "Device reconnected",
+                    "Device resumed online telemetry transmission.",
+                    payload, obsTime, nowMillis);
+            return outcome;
+        }
+        if (isDataStale(payload, nowMillis,
+                settings != null ? settings.getStaleThresholdMs() : 20000L)) {
+            return checkStaleness(payload, settings, currentlyActiveEvents, nowMillis);
+        }
 
         // 1. Electrical supply
         boolean powerDown = payload.getElectricalSupply() == ElectricalStatus.INTERRUPTED;
@@ -370,7 +393,8 @@ public final class TelemetryEvaluator {
             ParameterStatus pStatus = evaluateParameter(type, payload, settings);
             ThresholdConfig cfg = settings != null ? settings.getThreshold(type) : ThresholdConfig.createDefault(type);
             boolean outOfBounds = (pStatus == ParameterStatus.WARNING || pStatus == ParameterStatus.CRITICAL);
-            boolean backInBounds = (pStatus == ParameterStatus.NORMAL || pStatus == ParameterStatus.DISABLED);
+            boolean monitoringDisabled = pStatus == ParameterStatus.DISABLED;
+            boolean backInBounds = pStatus == ParameterStatus.NORMAL || monitoringDisabled;
             AlertSeverity sev = (pStatus == ParameterStatus.CRITICAL) ? AlertSeverity.CRITICAL : AlertSeverity.WARNING;
 
             String readingText = FormatUtils.formatParameterValue(type, payload.getReading(type), valid);
@@ -386,17 +410,20 @@ public final class TelemetryEvaluator {
                     type.getDisplayName() + " measured " + readingText + " (configured range: " + rangeText + ").",
                     EventCategory.THRESHOLD, sev,
                     type.getDisplayName() + " breached threshold (" + readingText + ")",
-                    type.getDisplayName() + " returned within limits",
-                    type.getDisplayName() + " stabilized at " + readingText + " inside " + rangeText + ".",
+                    monitoringDisabled
+                            ? type.getDisplayName() + " Monitoring Disabled"
+                            : type.getDisplayName() + " returned within limits",
+                    monitoringDisabled
+                            ? type.getDisplayName() + " threshold monitoring was disabled in configuration."
+                            : type.getDisplayName() + " stabilized at " + readingText + " inside " + rangeText + ".",
                     payload, obsTime, nowMillis);
         }
 
         // 6. Connection offline & stale data recovery when online fresh packet arrives
-        boolean isOffline = payload.getConnectionStatus() == DeviceConnectionStatus.OFFLINE;
         boolean isOnline = payload.getConnectionStatus() == DeviceConnectionStatus.ONLINE;
         reconcileCondition(
                 activeByKey, outcome, COND_CONNECTION_OFFLINE,
-                isOffline,
+                false,
                 isOnline,
                 "Device Connection Lost",
                 "Telemetry unit " + payload.getDeviceId() + " transitioned offline. Last known readings remain preserved.",
@@ -550,6 +577,18 @@ public final class TelemetryEvaluator {
                             buildSignalSummary(snapshot),
                             AlertSeverity.CRITICAL
                     ));
+
+                    VerdantNotification escalation = new VerdantNotification();
+                    escalation.setNotificationId(UUID.randomUUID().toString());
+                    escalation.setConditionKey(conditionKey + "_ESCALATED_CRITICAL");
+                    escalation.setTitle(eventTitle);
+                    escalation.setDescription("Severity escalated to Critical. " + eventSummary);
+                    escalation.setCategory(category);
+                    escalation.setSeverity(AlertSeverity.CRITICAL);
+                    escalation.setTimestamp(notificationTimestamp);
+                    escalation.setRead(false);
+                    escalation.setRelatedEventId(existing.getEventId());
+                    outcome.generatedNotifications.add(escalation);
                 }
                 outcome.updatedEvents.add(existing);
             }

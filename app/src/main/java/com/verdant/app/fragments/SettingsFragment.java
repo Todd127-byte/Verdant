@@ -215,8 +215,8 @@ public class SettingsFragment extends Fragment {
 
         boolean fbReady = viewModel.isFirebaseConfigured();
         tvFirebaseStatusNote.setText(fbReady
-                ? "Firebase Realtime Database configured and ready."
-                : "Firebase credentials (app/google-services.json) not found. Selecting Firebase safely falls back to local simulation.");
+                ? "Firebase app configuration detected. Simulation mode publishes tagged simulator telemetry; Firebase mode listens for ESP32 telemetry. Authentication, rules, and connectivity are still unverified."
+                : "Firebase app configuration (app/google-services.json) not found. Simulation remains local until Firebase is configured.");
 
         long interval = s.getSamplingIntervalMs();
         if (interval <= 2000L) {
@@ -353,8 +353,16 @@ public class SettingsFragment extends Fragment {
             Snackbar.make(root,
                     "Settings saved. Firebase credentials missing — safely running in Simulation mode.",
                     Snackbar.LENGTH_LONG).show();
+        } else if (selectedMode == DataSourceMode.FIREBASE) {
+            Snackbar.make(root,
+                    "Firebase mode selected. Connection and access are checked at runtime; local simulation is used if unavailable.",
+                    Snackbar.LENGTH_LONG).show();
+        } else if (viewModel.isFirebaseConfigured()) {
+            Snackbar.make(root,
+                    "Simulation mode active. Tagged simulator telemetry will also publish to Firebase when access is allowed.",
+                    Snackbar.LENGTH_LONG).show();
         } else {
-            Snackbar.make(root, "Configuration saved and applied to live monitoring.",
+            Snackbar.make(root, "Configuration saved. Simulation mode is active locally.",
                     Snackbar.LENGTH_SHORT).show();
         }
     }
