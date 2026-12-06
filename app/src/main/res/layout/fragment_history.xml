@@ -183,31 +183,35 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
-                <Spinner
-                    android:id="@+id/spinnerCategoryFilter"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_input_box" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
 
-                <Spinner
-                    android:id="@+id/spinnerSeverityFilter"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_input_box" />
+                    <Spinner
+                        android:id="@+id/spinnerCategoryFilter"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input_box" />
+
+                    <Spinner
+                        android:id="@+id/spinnerSeverityFilter"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input_box" />
+                </LinearLayout>
 
                 <Spinner
                     android:id="@+id/spinnerStatusFilter"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="40dp"
-                    android:layout_marginStart="4dp"
-                    android:layout_weight="0.9"
+                    android:layout_marginTop="8dp"
                     android:background="@drawable/bg_input_box" />
             </LinearLayout>
         </LinearLayout>

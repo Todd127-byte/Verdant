@@ -36,6 +36,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -59,6 +60,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_facility_chip"
+                    android:maxLines="1"
                     android:paddingStart="8dp"
                     android:paddingTop="2dp"
                     android:paddingEnd="8dp"
@@ -71,12 +73,14 @@
 
             <TextView
                 android:id="@+id/tvBrandFacilitySub"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.08"
+                android:ellipsize="end"
+                android:letterSpacing="0.04"
+                android:maxLines="1"
                 android:text="HYDROPONICS · BATOY'S FARM"
                 android:textColor="@color/verdant_navy_muted"
-                android:textSize="10sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
