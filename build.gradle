@@ -14,14 +14,11 @@ buildscript {
     }
 }
 
-task clean(type: Delete) {
-    delete rootProject.buildDir
+plugins {
+    // Google Services plugin is applied in the app module only when its config exists.
+    id 'com.google.gms.google-services' version '4.6.0' apply false
 }
 
-plugins {
-    // ...
-
-    // Add the dependency for the Google services Gradle plugin
-    id 'com.google.gms.google-services' version '4.6.0' apply false
-
+task clean(type: Delete) {
+    delete rootProject.buildDir
 }
